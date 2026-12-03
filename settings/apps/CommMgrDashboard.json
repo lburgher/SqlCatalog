@@ -1,0 +1,12 @@
+{
+  "App": "CommMgrDashboard",
+  "Description": "CommMgr Dashboard: monitors and controls the CommMgr processes in an ADS database.",
+
+  "Allow": [ "ADS.*" ],
+  "Deny": [],
+
+  "IncludePrevious": true,
+  "Default": "ADS.Live",
+
+  "Extra": []
+}

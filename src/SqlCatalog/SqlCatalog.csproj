@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SqlCatalog</RootNamespace>
+    <AssemblyName>SqlCatalog</AssemblyName>
+    <Product>SqlCatalog</Product>
+    <Description>One list of SQL instances and databases, with their secrets, for all of Larry's apps. Reads SqlDance's settings.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.2" />
+  </ItemGroup>
+
+</Project>
