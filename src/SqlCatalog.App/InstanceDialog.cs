@@ -292,27 +292,33 @@ internal sealed class InstanceDialog : Form
 
     // ---- Test connection (also used by the list's button) ---------------------------------
 
-    /// <summary>Connects to the instance as this machine would and shows the result.</summary>
+    /// <summary>Connects to the instance as this machine would; no message (Test ALL uses this).</summary>
     /// <param name="password">A password not stored yet; null = the stored one.</param>
-    public static async Task TestAsync(IWin32Window owner, CatalogStore store, SqlInstanceDef inst, string? password)
+    public static async Task<ConnectionTestResult> TestQuietAsync(CatalogStore store, SqlInstanceDef inst, string? password)
     {
-        string server = inst.ServerFor(store.MachineName);
         string cs;
         try
         {
-            cs = CatalogConnections.Build(inst, server, null, "SqlCatalog (test)", () => password ?? store.Secrets.Get(inst.PasswordSecret));
+            cs = CatalogConnections.Build(inst, inst.ServerFor(store.MachineName), null, "SqlCatalog (test)",
+                                          () => password ?? store.Secrets.Get(inst.PasswordSecret));
         }
         catch (Exception ex)
         {
-            Ui.Error(owner, $"Can't test {inst.Name}: {ex.Message}");
-            return;
+            return new ConnectionTestResult(false, ex.Message, TimeSpan.Zero);
         }
+        return await CatalogConnections.TestAsync(cs);
+    }
 
+    /// <summary>Connects to the instance as this machine would and shows the result (also returned).</summary>
+    /// <param name="password">A password not stored yet; null = the stored one.</param>
+    public static async Task<ConnectionTestResult> TestAsync(IWin32Window owner, CatalogStore store, SqlInstanceDef inst, string? password)
+    {
+        string server = inst.ServerFor(store.MachineName);
         var cursor = Cursor.Current;
         Cursor.Current = Cursors.WaitCursor;
         if (owner is Control c) c.Enabled = false;
         ConnectionTestResult result;
-        try { result = await CatalogConnections.TestAsync(cs); }
+        try { result = await TestQuietAsync(store, inst, password); }
         finally
         {
             if (owner is Control c2) c2.Enabled = true;
@@ -324,6 +330,7 @@ internal sealed class InstanceDialog : Form
             $"\r\n\r\nNote: {store.MachineName} is not in this instance's Reachable from list.";
         if (result.Ok) Ui.Info(owner, $"{result.Message}\r\n\r\n{where}{reach}", "Test connection - OK");
         else Ui.Error(owner, $"Could not connect.\r\n\r\n{result.Message}\r\n\r\n{where}{reach}", "Test connection - FAILED");
+        return result;
     }
 
     public static bool Edit(IWin32Window owner, CatalogStore store, SqlInstanceDef inst, bool isNew)

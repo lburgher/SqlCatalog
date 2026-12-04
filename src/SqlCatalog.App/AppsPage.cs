@@ -8,6 +8,8 @@
 //  Also AppDialog (edit one app) and DatabasesPreview.
 //
 //  2026-12-04  LDB/Claude - Original
+//  2026-12-04  LDB/Claude - Ribbon (Whole list / Selected row); Open JSON; drop-downs in the
+//                            app window (name, databases listed by hand)
 // ============================================================
 
 namespace SqlCatalog.App;
@@ -23,13 +25,19 @@ internal sealed class AppsPage : UserControl, IPage
     public AppsPage(CatalogStore store)
     {
         _store = store;
-        var buttons = Ui.ButtonRow(
-            Ui.Button("New...", (_, _) => New()),
-            Ui.Button("Edit...", (_, _) => Edit()),
-            Ui.Button("Rename...", (_, _) => Rename()),
-            Ui.Button("Delete", (_, _) => Delete()),
-            Ui.Button("See its databases...", async (_, _) => await Preview()),
-            Ui.Button("Open folder", (_, _) => Ui.OpenFolder(_store.AppsFolder)));
+        var buttons = new Ribbon();
+        var all = buttons.Group("Whole list");
+        all.Add("New", Glyph.New, (_, _) => New(), tip: "Add an app's access list");
+        all.Add("Open Folder", Glyph.OpenFolder, (_, _) => Ui.OpenFolder(_store.AppsFolder));
+        var row = buttons.Group("Selected row");
+        row.Add("Edit", Glyph.Edit, (_, _) => Edit());
+        row.Add("Rename", Glyph.Rename, (_, _) => Rename());
+        row.Add("Delete", Glyph.Delete, (_, _) => Delete(), Icons.Red);
+        row.Add("See Databases", Glyph.View, async (_, _) => await Preview(), tip: "The databases this app would list right now");
+        row.Add("Open JSON", Glyph.Json, (_, _) => { if (Ui.SelectedKey(_list) is { } n) Ui.OpenFile(this, _store.AppPath(n)); },
+                tip: "Open its apps\\<App>.json file");
+        row.Enabled = false;
+        _list.SelectedIndexChanged += (_, _) => row.Enabled = _list.SelectedItems.Count > 0;
         WindowLayout.RememberColumns(_list, "Apps");
         _list.DoubleClick += (_, _) => Edit();
 
@@ -70,11 +78,15 @@ internal sealed class AppsPage : UserControl, IPage
         return _store.FindApp(name);
     }
 
+    /// <summary>Larry's apps, offered when adding one (those that have no access list yet).</summary>
+    internal static readonly string[] KnownApps = { "SqlDance", "SqlSleuth", "SqlSurgeon", "CommMgrDashboard", "SsmsStartup" };
+
     private void New()
     {
+        var have = _store.LoadApps(out _).Select(a => a.App).ToHashSet(StringComparer.OrdinalIgnoreCase);
         string? name = TextPrompt.Ask(this, "New app",
-            "The app's name, exactly as the app asks SqlCatalog for it (e.g. CommMgrDashboard):",
-            check: n => _store.CheckAppName(n));
+            "The app's name, exactly as the app asks SqlCatalog for it (pick one, or type a new one):",
+            check: n => _store.CheckAppName(n), suggestions: KnownApps.Where(a => !have.Contains(a)));
         if (name == null) return;
         var app = new AppAccess { App = name, IncludePrevious = true };
         if (AppDialog.Edit(this, _store, app)) { Reload(); Ui.Select(_list, name); }
@@ -211,7 +223,10 @@ internal sealed class AppDialog : Form
         _extra.Columns.Add(Combo("Track", tracks.Select(t => t.Name), _app.Extra.Select(x => x.Track.Trim()), 14));
         _extra.Columns.Add(Combo("Environment", envs.Select(e => e.Name), _app.Extra.Select(x => x.Environment.Trim()), 16));
         _extra.Columns.Add(Combo("SQL instance", instances.Select(i => i.Name), _app.Extra.Select(x => x.SqlInstance.Trim()), 18));
-        _extra.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Database", FillWeight = 22 });
+        var databases = tracks.SelectMany(t => t.Environments.Select(e => e.Database.Trim()))
+            .Concat(tracks.Select(t => t.Base.Trim())).Where(d => d.Length > 0).OrderBy(d => d, StringComparer.OrdinalIgnoreCase);
+        _extra.Columns.Add(Combo("Database", databases, _app.Extra.Select(x => x.Database.Trim()), 22));
+        Ui.EditableCombos(_extra, 1, 2, 3, 4);              // pick from the list, or type another (e.g. a dated copy)
         foreach (var x in _app.Extra)
             _extra.Rows.Add(x.Label, x.Track.Trim(), x.Environment.Trim(), x.SqlInstance.Trim(), x.Database.Trim());
     }

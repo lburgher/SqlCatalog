@@ -7,6 +7,7 @@
 //  slots file; SqlCatalog's apps and colors) and say so first.
 //
 //  2026-12-04  LDB/Claude - Original
+//  2026-12-04  LDB/Claude - Ribbon (Whole list / Selected row); Test ALL and a Test column; Open JSON
 // ============================================================
 
 namespace SqlCatalog.App;
@@ -17,7 +18,13 @@ internal sealed class InstancesPage : UserControl, IPage
     private readonly Action _changed;
     private readonly ListView _list = Ui.List(
         ("Name", 130), ("Friendly name", 160), ("Server (from this machine)", 300), ("Sign-in", 110),
-        ("Login", 130), ("Password here", 120), ("Host machine", 120), ("Order", 60));
+        ("Login", 130), ("Password here", 120), ("Host machine", 120), ("Order", 60), ("Test", 260));
+    private const int TestColumn = 8;
+
+    /// <summary>The last test of each instance (by name), shown in the Test column.</summary>
+    private readonly Dictionary<string, ConnectionTestResult?> _tests = new(StringComparer.OrdinalIgnoreCase);
+    private readonly RibbonGroup _rowGroup;
+    private readonly ToolStripButton _testAll;
     private readonly Label _problems = new() { AutoSize = true, ForeColor = Ui.Bad, Dock = DockStyle.Bottom, Padding = new Padding(0, 6, 0, 0) };
 
     public InstancesPage(CatalogStore store, Action changed)
@@ -25,14 +32,19 @@ internal sealed class InstancesPage : UserControl, IPage
         _store = store;
         _changed = changed;
 
-        var buttons = Ui.ButtonRow(
-            Ui.Button("New...", (_, _) => New()),
-            Ui.Button("Edit...", (_, _) => Edit()),
-            Ui.Button("Duplicate...", (_, _) => Duplicate()),
-            Ui.Button("Rename...", (_, _) => Rename()),
-            Ui.Button("Delete", (_, _) => Delete()),
-            Ui.Button("Test connection", async (_, _) => await TestSelected()),
-            Ui.Button("Open folder", (_, _) => Ui.OpenFolder(_store.InstancesFolder)));
+        var ribbon = new Ribbon();
+        var all = ribbon.Group("Whole list");
+        all.Add("New", Glyph.New, (_, _) => New(), tip: "Add a SQL instance");
+        all.Add("Open Folder", Glyph.OpenFolder, (_, _) => Ui.OpenFolder(_store.InstancesFolder), tip: "Open the sqlinstances folder");
+        _testAll = all.Add("Test ALL", Glyph.TestAll, async (_, _) => await TestAll(), Icons.Green, "Connect to every SQL instance from this machine");
+        _rowGroup = ribbon.Group("Selected row");
+        _rowGroup.Add("Edit", Glyph.Edit, (_, _) => Edit());
+        _rowGroup.Add("Rename", Glyph.Rename, (_, _) => Rename());
+        _rowGroup.Add("Duplicate", Glyph.Duplicate, (_, _) => Duplicate());
+        _rowGroup.Add("Delete", Glyph.Delete, (_, _) => Delete(), Icons.Red);
+        _rowGroup.Add("Test", Glyph.Test, async (_, _) => await TestSelected(), Icons.Green, "Connect to this SQL instance from this machine");
+        _rowGroup.Add("Open JSON", Glyph.Json, (_, _) => OpenJson(), tip: "Open its sqlinstances\\<Name>.json file");
+        _list.SelectedIndexChanged += (_, _) => _rowGroup.Enabled = _list.SelectedItems.Count > 0;
 
         WindowLayout.RememberColumns(_list, "Instances");
         _list.DoubleClick += (_, _) => Edit();
@@ -48,7 +60,7 @@ internal sealed class InstancesPage : UserControl, IPage
         Controls.Add(Ui.Hint("Every app (SqlDance, CommMgr Dashboard ...) gets its SQL Servers and passwords from here. " +
                              "Double-click a row to edit it. Restore slots are SqlDance's own: edit them in SqlDance (Configure > SQL Instances)."));
         Controls[^1].Dock = DockStyle.Top;
-        Controls.Add(buttons);
+        Controls.Add(ribbon);
     }
 
     public void Reload()
@@ -62,13 +74,15 @@ internal sealed class InstancesPage : UserControl, IPage
             var item = new ListViewItem(new[]
             {
                 i.Name, i.FriendlyName, i.ServerFor(_store.MachineName), AuthText(i.Auth), i.Username,
-                PasswordState(i), i.Machine, i.DisplayOrder.ToString()
-            }) { Name = i.Name };
+                PasswordState(i), i.Machine, i.DisplayOrder.ToString(), TestText(i.Name)
+            }) { Name = i.Name, UseItemStyleForSubItems = false };
             if (!i.IsReachableFrom(_store.MachineName))
             {
-                item.ForeColor = Ui.Muted;
+                for (int c = 0; c < TestColumn; c++) item.SubItems[c].ForeColor = Ui.Muted;
                 item.ToolTipText = "This machine is not in the instance's Reachable from list.";
             }
+            if (_tests.TryGetValue(i.Name, out var t))
+                item.SubItems[TestColumn].ForeColor = t == null ? Ui.Muted : t.Ok ? Ui.Good : Ui.Bad;
             _list.Items.Add(item);
         }
         _list.EndUpdate();
@@ -76,6 +90,7 @@ internal sealed class InstancesPage : UserControl, IPage
         Ui.Select(_list, keep);
         if (_list.SelectedItems.Count == 0 && _list.Items.Count > 0) _list.Items[0].Selected = true;
 
+        _rowGroup.Enabled = _list.SelectedItems.Count > 0;
         _problems.Text = errors.Count == 0 ? "" : "Could not read: " + string.Join("; ", errors);
         if (instances.Count == 0 && errors.Count == 0)
             _problems.Text = $"There are no SQL instances yet in {_store.InstancesFolder}. Use New, or install the settings with the 'Update SqlCatalog' steps.";
@@ -244,6 +259,64 @@ internal sealed class InstancesPage : UserControl, IPage
     {
         var inst = Selected();
         if (inst == null) return;
-        await InstanceDialog.TestAsync(this, _store, inst, password: null);
+        _tests[inst.Name] = await InstanceDialog.TestAsync(this, _store, inst, password: null);
+        ShowTest(inst.Name);
+    }
+
+    /// <summary>Tests every instance at once from this machine; each result appears in the Test column as it comes in.</summary>
+    private async Task TestAll()
+    {
+        var instances = _store.LoadInstances(out _);
+        if (instances.Count == 0) return;
+        _testAll.Enabled = false;
+        try
+        {
+            var tasks = new List<Task>();
+            foreach (var inst in instances)
+            {
+                if (!inst.IsReachableFrom(_store.MachineName))
+                {
+                    _tests[inst.Name] = new ConnectionTestResult(false, $"not tried: {_store.MachineName} is not in its Reachable from list", TimeSpan.Zero);
+                    ShowTest(inst.Name);
+                    continue;
+                }
+                _tests[inst.Name] = null;                          // "testing..."
+                ShowTest(inst.Name);
+                var one = inst;
+                tasks.Add(Task.Run(() => InstanceDialog.TestQuietAsync(_store, one, null)).ContinueWith(t =>
+                {
+                    var r = t.IsCompletedSuccessfully ? t.Result : new ConnectionTestResult(false, t.Exception?.GetBaseException().Message ?? "failed", TimeSpan.Zero);
+                    BeginInvoke(() => { _tests[one.Name] = r; ShowTest(one.Name); });
+                }));
+            }
+            await Task.WhenAll(tasks);
+        }
+        finally { _testAll.Enabled = true; }
+    }
+
+    private string TestText(string name)
+    {
+        if (!_tests.TryGetValue(name, out var t)) return "";
+        if (t == null) return "testing...";
+        string first = t.Message.Split('\r', '\n')[0];
+        return t.Ok ? $"OK  {t.Took.TotalSeconds:0.0} s  {first}" : $"FAILED  {first}";
+    }
+
+    private void ShowTest(string name)
+    {
+        foreach (ListViewItem item in _list.Items)
+            if (item.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                var cell = item.SubItems[TestColumn];
+                cell.Text = TestText(name);
+                cell.ForeColor = _tests.TryGetValue(name, out var t) && t != null ? (t.Ok ? Ui.Good : Ui.Bad) : Ui.Muted;
+                item.ToolTipText = _tests.TryGetValue(name, out var tt) && tt != null ? tt.Message : item.ToolTipText;
+            }
+    }
+
+    private void OpenJson()
+    {
+        string? name = Ui.SelectedKey(_list);
+        if (name != null) Ui.OpenFile(this, _store.InstancePath(name));
     }
 }

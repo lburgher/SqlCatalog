@@ -1,0 +1,14 @@
+{
+  "App": "SqlSurgeon",
+  "Description": "SQL Surgeon: finds a construct everywhere it is used and replaces it (with trial run, backup and undo). Never on real production.",
+  "Allow": [
+    "ADS.*",
+    "MTP.*"
+  ],
+  "Deny": [
+    "*.Live"
+  ],
+  "IncludePrevious": true,
+  "Default": "ADS.Dev",
+  "Extra": []
+}

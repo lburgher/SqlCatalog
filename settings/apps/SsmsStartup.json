@@ -1,0 +1,9 @@
+{
+  "App": "SsmsStartup",
+  "Description": "SSMS Startup (SSMS add-on): connects Object Explorer and opens a .sql file for each chosen server when SSMS starts. Every database; previous copies not needed.",
+  "Allow": [],
+  "Deny": [],
+  "IncludePrevious": false,
+  "Default": "ADS.Dev",
+  "Extra": []
+}

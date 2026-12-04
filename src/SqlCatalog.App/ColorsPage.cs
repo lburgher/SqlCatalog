@@ -10,6 +10,8 @@
 //
 //  2026-12-04  LDB/Claude - Original
 //  2026-12-04  LDB/Claude - Clear button / Delete key; Import from SqlSleuth; bold headings
+//  2026-12-04  LDB/Claude - Ribbon with Save / Undo, the same two buttons at the bottom right;
+//                            Import from SqlSleuth moved to the File menu
 // ============================================================
 
 namespace SqlCatalog.App;
@@ -21,7 +23,8 @@ internal sealed class ColorsPage : UserControl, IPage
     private readonly DataGridView _envs;
     private readonly DataGridView _instances;
     private readonly DataGridView _databases;
-    private readonly Button _save;
+    private readonly ToolStripButton _save;
+    private readonly Button _saveBottom;
     private bool _dirty;
     private bool _loading;
 
@@ -32,10 +35,22 @@ internal sealed class ColorsPage : UserControl, IPage
         _instances = Grid("SQL instance", fixedNames: true);
         _databases = Grid("Instance/Database (e.g. DevTarget/IATSE720_Dev)", fixedNames: false);
 
-        _save = Ui.Button("Save", (_, _) => Save());
-        var buttons = Ui.ButtonRow(_save, Ui.Button("Undo changes", (_, _) => { _dirty = false; Reload(); }),
-            Ui.Button("Import from SqlSleuth...", (_, _) => ImportFromSqlSleuth()), _sleuth);
-        _sleuth.Margin = new Padding(20, 6, 0, 0);
+        var buttons = new Ribbon();
+        var g = buttons.Group("Changes");
+        _save = g.Add("Save", Glyph.Save, (_, _) => Save(), tip: "Save colors.json");
+        g.Add("Undo", Glyph.Undo, (_, _) => Undo(), tip: "Throw away the changes not saved yet");
+
+        // The same two at the bottom right, and the SqlSleuth box at the bottom left
+        _saveBottom = Ui.Button("Save", (_, _) => Save(), 100);
+        var undoBottom = Ui.Button("Undo", (_, _) => Undo(), 100);
+        var right = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Right, WrapContents = false };
+        right.Controls.Add(undoBottom);
+        right.Controls.Add(_saveBottom);
+        _sleuth.Margin = new Padding(0, 8, 0, 0);
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 44, Padding = new Padding(0, 6, 0, 0) };
+        bottom.Controls.Add(_sleuth);
+        bottom.Controls.Add(right);
+        _sleuth.Location = new Point(0, 12);
         _sleuth.CheckedChanged += (_, _) => MarkDirty();
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2 };
@@ -54,8 +69,15 @@ internal sealed class ColorsPage : UserControl, IPage
                            "Clear (or select the color and press Delete) = no color of its own. A single database row: select it and press Delete to remove it.");
         hint.Dock = DockStyle.Top;
         Controls.Add(layout);
+        Controls.Add(bottom);
         Controls.Add(hint);
         Controls.Add(buttons);
+    }
+
+    private void Undo()
+    {
+        _dirty = false;
+        Reload();
     }
 
     private static Label Title(string text) => new() { Text = text, Font = Ui.Bold, AutoSize = true, Padding = new Padding(0, 4, 0, 4) };
@@ -130,6 +152,7 @@ internal sealed class ColorsPage : UserControl, IPage
         if (_loading) return;
         _dirty = true;
         _save.Text = "Save *";
+        _saveBottom.Text = "Save *";
     }
 
     public void Reload()
@@ -157,6 +180,7 @@ internal sealed class ColorsPage : UserControl, IPage
             _loading = false;
             _dirty = false;
             _save.Text = "Save";
+            _saveBottom.Text = "Save";
         }
     }
 
@@ -169,7 +193,8 @@ internal sealed class ColorsPage : UserControl, IPage
 
     // ---- Import from SqlSleuth ------------------------------------------------------
 
-    private void ImportFromSqlSleuth()
+    /// <summary>File > Import Colors from SqlSleuth.</summary>
+    internal void ImportFromSqlSleuth()
     {
         string file = _store.Options.ResolveSqlSleuthFile();
         if (!File.Exists(file))

@@ -1,0 +1,9 @@
+{
+  "App": "SqlDance",
+  "Description": "SqlDance: moves and refreshes databases between SQL Servers (pipelines, backups, scripts). Works with every database in every environment.",
+  "Allow": [],
+  "Deny": [],
+  "IncludePrevious": true,
+  "Default": "",
+  "Extra": []
+}

@@ -68,7 +68,7 @@ internal static class Ui
             Margin = new Padding(0, 0, 8, 0),
             UseVisualStyleBackColor = true
         };
-        if (width > 0) { b.AutoSize = false; b.Width = width; b.Height = 32; }
+        if (width > 0) b.MinimumSize = new Size(width, 0);       // at least this wide; as tall as its text needs
         if (click != null) b.Click += click;
         return b;
     }
@@ -157,6 +157,29 @@ internal static class Ui
         lv.DrawSubItem += (_, e) => e.DrawDefault = true;
     }
 
+    /// <summary>
+    /// Lets the given combo-box columns take a typed value too (one not in the list): the value is added
+    /// to the column's list when the cell is left.
+    /// </summary>
+    public static void EditableCombos(DataGridView g, params int[] columns)
+    {
+        g.EditingControlShowing += (_, e) =>
+        {
+            if (e.Control is ComboBox cb && g.CurrentCell != null && columns.Contains(g.CurrentCell.ColumnIndex))
+                cb.DropDownStyle = ComboBoxStyle.DropDown;
+        };
+        g.CellValidating += (_, e) =>
+        {
+            if (!columns.Contains(e.ColumnIndex) || g.Columns[e.ColumnIndex] is not DataGridViewComboBoxColumn col) return;
+            string text = Convert.ToString(e.FormattedValue)?.Trim() ?? "";
+            if (text.Length == 0) return;
+            if (!col.Items.Cast<object>().Any(i => string.Equals(i?.ToString(), text, StringComparison.OrdinalIgnoreCase)))
+                col.Items.Add(text);
+            if (g.CurrentCell != null && g.CurrentCell.ColumnIndex == e.ColumnIndex && g.CurrentCell.RowIndex == e.RowIndex)
+                g.CurrentCell.Value = col.Items.Cast<object>().First(i => string.Equals(i?.ToString(), text, StringComparison.OrdinalIgnoreCase));
+        };
+    }
+
     /// <summary>Bold column headings for a grid.</summary>
     public static void StyleGrid(DataGridView g)
     {
@@ -214,6 +237,18 @@ internal static class Ui
 
     public static DialogResult AskYesNoCancel(IWin32Window? owner, string text, string title = "SqlCatalog") =>
         MessageBox.Show(owner, text, title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+
+    /// <summary>Opens a file in the program Windows uses for .json files (Notepad if there is none).</summary>
+    public static void OpenFile(IWin32Window owner, string file)
+    {
+        if (!File.Exists(file)) { Error(owner, $"The file is not there (yet):\r\n{file}"); return; }
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true }); }
+        catch
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("notepad.exe", $"\"{file}\"") { UseShellExecute = true }); }
+            catch (Exception ex) { Error(owner, "Could not open the file: " + ex.Message); }
+        }
+    }
 
     /// <summary>Opens a folder in Explorer (creating it if needed).</summary>
     public static void OpenFolder(string folder)
@@ -292,12 +327,13 @@ internal static class Ui
 /// <summary>A one-line text question (a new name, for example).</summary>
 internal sealed class TextPrompt : Form
 {
-    private readonly TextBox _box = new() { Width = 420 };
+    private readonly ComboBox _box = new() { Width = 420, DropDownStyle = ComboBoxStyle.DropDown };
 
     public string Value => _box.Text.Trim();
 
-    private TextPrompt(string title, string label, string initial, Func<string, string?>? check)
+    private TextPrompt(string title, string label, string initial, Func<string, string?>? check, IEnumerable<string>? suggestions)
     {
+        foreach (var s in suggestions ?? Enumerable.Empty<string>()) _box.Items.Add(s);
         Ui.Dialog(this, title, 470, 170);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -314,10 +350,14 @@ internal sealed class TextPrompt : Form
         Shown += (_, _) => { _box.SelectAll(); _box.Focus(); };
     }
 
-    /// <summary>Asks; returns the text, or null when cancelled. <paramref name="check"/> returns a problem or null.</summary>
-    public static string? Ask(IWin32Window owner, string title, string label, string initial = "", Func<string, string?>? check = null)
+    /// <summary>
+    /// Asks; returns the text, or null when cancelled. <paramref name="check"/> returns a problem or null.
+    /// With <paramref name="suggestions"/> the box is a drop-down (typing something else is still allowed).
+    /// </summary>
+    public static string? Ask(IWin32Window owner, string title, string label, string initial = "", Func<string, string?>? check = null,
+                              IEnumerable<string>? suggestions = null)
     {
-        using var f = new TextPrompt(title, label, initial, check);
+        using var f = new TextPrompt(title, label, initial, check, suggestions);
         return f.ShowDialog(owner) == DialogResult.OK ? f.Value : null;
     }
 }

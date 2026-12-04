@@ -97,6 +97,11 @@ internal sealed class MainForm : Form
         {
             if (_tabs.SelectedTab?.Controls[0] is IPage p) p.Reload();
         });
+        file.DropDownItems.Add("&Import Colors from SqlSleuth...", null, (_, _) =>
+        {
+            _tabs.SelectedIndex = 3;                         // the Colors tab: the colors land in its grids
+            if (_tabs.SelectedIndex == 3) _colors.ImportFromSqlSleuth();
+        });
         file.DropDownItems.Add("Move SqlDance's SQL settings &again...", null, (_, _) => MoveAgain());
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add("E&xit", null, (_, _) => Close());

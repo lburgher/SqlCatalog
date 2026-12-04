@@ -9,6 +9,7 @@
 //  Import also takes files exported from SqlDance (.sdsecrets).
 //
 //  2026-12-04  LDB/Claude - Original
+//  2026-12-04  LDB/Claude - Ribbon (Whole list / Selected row); Open JSON (secrets.json)
 // ============================================================
 
 namespace SqlCatalog.App;
@@ -25,12 +26,18 @@ internal sealed class PasswordsPage : UserControl, IPage
         _store = store;
         _changed = changed;
 
-        var buttons = Ui.ButtonRow(
-            Ui.Button("Set...", (_, _) => SetSelected()),
-            Ui.Button("Clear", (_, _) => ClearSelected()),
-            Ui.Button("Export...", (_, _) => Export()),
-            Ui.Button("Import...", (_, _) => Import()),
-            Ui.Button("Open folder", (_, _) => Ui.OpenFolder(Path.GetDirectoryName(_store.SecretsFile)!)));
+        var buttons = new Ribbon();
+        var all = buttons.Group("Whole list");
+        all.Add("Import", Glyph.Import, (_, _) => Import(), tip: "Store passwords from a passwords file (exported on another machine)");
+        all.Add("Export", Glyph.Export, (_, _) => Export(), tip: "Save passwords to a passphrase-protected file for another machine");
+        all.Add("Open Folder", Glyph.OpenFolder, (_, _) => Ui.OpenFolder(Path.GetDirectoryName(_store.SecretsFile)!));
+        all.Add("Open JSON", Glyph.Json, (_, _) => Ui.OpenFile(this, _store.SecretsFile),
+                tip: "Open secrets.json (the values in it are encrypted)");
+        var row = buttons.Group("Selected row");
+        row.Add("Set", Glyph.Set, (_, _) => SetSelected(), tip: "Set this password on this machine");
+        row.Add("Clear", Glyph.Clear, (_, _) => ClearSelected(), Icons.Red, "Remove this password from this machine");
+        row.Enabled = false;
+        _list.SelectedIndexChanged += (_, _) => row.Enabled = _list.SelectedItems.Count > 0;
 
         WindowLayout.RememberColumns(_list, "Passwords");
         _list.DoubleClick += (_, _) => SetSelected();
