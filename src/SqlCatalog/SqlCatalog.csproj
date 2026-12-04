@@ -1,13 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    SqlCatalog (library): one list of SQL instances and databases, with their
+    passwords, for all of Larry's apps. Used by the SqlCatalog editor
+    (src\SqlCatalog.App), SqlDance and CommMgr Dashboard, which reference
+    this project by path.
+
+    AssemblyName is SqlCatalog.Core so it never clashes with the editor's
+    SqlCatalog.exe / SqlCatalog.dll in the same folder. The namespace stays SqlCatalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>SqlCatalog</RootNamespace>
-    <AssemblyName>SqlCatalog</AssemblyName>
+    <AssemblyName>SqlCatalog.Core</AssemblyName>
     <Product>SqlCatalog</Product>
-    <Description>One list of SQL instances and databases, with their secrets, for all of Larry's apps. Reads SqlDance's settings.</Description>
+    <Description>One list of SQL instances and databases, with their passwords, for all of Larry's apps.</Description>
   </PropertyGroup>
 
   <ItemGroup>

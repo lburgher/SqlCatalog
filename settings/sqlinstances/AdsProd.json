@@ -1,0 +1,18 @@
+{
+  "Name": "AdsProd",
+  "FriendlyName": "ADS LIVE PROD",
+  "DisplayOrder": 10,
+  "Machine": "",
+  "ReachableFrom": [],
+  "Server": "dispatchproddbserver.database.windows.net,1433",
+  "ServerOverrides": [],
+  "Database": "DispatchProdDB01",
+  "Auth": "Sql",
+  "Username": "dispatchprodadmin",
+  "PasswordSecret": "AdsProd.Password",
+  "TrustServerCertificate": true,
+  "Encrypt": "Mandatory",
+  "ConnectTimeoutSeconds": 30,
+  "CommandTimeoutSeconds": 3600,
+  "Notes": "Current LIVE ADS Production on Azure SQL Database"
+}

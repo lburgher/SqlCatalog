@@ -2,3 +2,18 @@ bin/
 obj/
 .vs/
 *.user
+
+# Publish output and update packages
+$Deliverable/
+$Package/
+*.zip
+
+# Passwords never go into Git
+secrets.json
+*.sqlsecrets
+*.sdsecrets
+
+# The editor's backups
+settings/**/deleted/
+*.bak
+*.tmp

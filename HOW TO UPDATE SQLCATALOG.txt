@@ -1,0 +1,36 @@
+HOW TO UPDATE SQLCATALOG
+========================
+
+Do this after you publish a new SqlCatalog in Visual Studio, or after
+changing SqlCatalog's settings (SQL instances, apps, colors) on your PC.
+Passwords are never in the update: each machine keeps its own.
+
+
+PART 1 -- ON YOUR PC
+--------------------
+Double-click:   Update SqlCatalog on THIS PC
+                (shortcut on your Desktop, or in R:\Apps\SqlCatalog)
+
+Follow what the window says. At the end a folder opens with 2 files.
+
+
+PART 2 -- COPY TO THE VM
+------------------------
+In that folder:   Ctrl+A, then Ctrl+C
+In the VM:        click its Desktop, then Ctrl+V   ("Replace" if asked)
+
+
+PART 3 -- ON THE VM
+-------------------
+Double-click:   Update SqlCatalog on the VM
+                (on the VM's Desktop)
+
+Follow what the window says.
+
+
+If SqlDance is being updated at the same time: do SqlCatalog on the VM
+FIRST, then SqlDance.
+
+Each window tells you what to do next, and asks before it replaces
+anything. If something goes wrong, take a screenshot of the window and
+send it to Claude.

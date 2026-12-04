@@ -1,6 +1,15 @@
 <Solution>
   <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
     <File Path="README.md" />
+    <File Path="HOW TO UPDATE SQLCATALOG.txt" />
+  </Folder>
+  <Folder Name="/tools/">
+    <File Path="tools/Install-SqlCatalogPackage.ps1" />
+    <File Path="tools/New-SqlCatalogPackage.ps1" />
+    <File Path="tools/Update-SqlCatalogThisPC.ps1" />
+    <File Path="tools/Update-SqlCatalogThisVM.ps1" />
   </Folder>
   <Project Path="src/SqlCatalog/SqlCatalog.csproj" />
+  <Project Path="src/SqlCatalog.App/SqlCatalog.App.csproj" />
 </Solution>

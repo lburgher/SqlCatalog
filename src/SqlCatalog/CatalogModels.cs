@@ -1,12 +1,17 @@
 // ============================================================
 //  CatalogModels.cs
 //
-//  SqlCatalog's own files (in its settings folder, not SqlDance's):
+//  SqlCatalog's own files (in its settings folder):
 //
-//    apps\<AppName>.json   AppAccess:  which databases one app may show
-//    colors.json           CatalogColors: server / database / environment colors
+//    sqlinstances\<Name>.json  SqlInstanceDef (InstanceModels.cs)
+//    apps\<AppName>.json       AppAccess:  which databases one app may show
+//    colors.json               CatalogColors: server / database / environment colors
 //
-//  And CatalogDatabase: one database an app can connect to.
+//  And CatalogDatabase: one database an app can connect to; CatalogOptions:
+//  where the files are.
+//
+//  2026-12-04  LDB/Claude - CatalogOptions: SecretsFile, public Resolve* methods;
+//                            SQL instances are SqlCatalog's own now
 // ============================================================
 
 using System.Text.Json.Serialization;
@@ -147,11 +152,21 @@ public sealed class CatalogDatabase
 /// <summary>Where SqlCatalog finds its files. Blank values use the defaults shown.</summary>
 public sealed class CatalogOptions
 {
-    /// <summary>SqlDance's config folder. Blank = %SQLDANCE_CONFIG%, else %APPDATA%\SqlDance (as SqlDance itself).</summary>
-    public string SqlDanceConfigFolder { get; set; } = "";
-
-    /// <summary>SqlCatalog's own folder (apps\, colors.json). Blank = %SQLCATALOG_HOME%, else %APPDATA%\SqlCatalog.</summary>
+    /// <summary>
+    /// SqlCatalog's settings folder (sqlinstances\, apps\, colors.json). Blank = %SQLCATALOG_HOME%, else
+    /// %APPDATA%\SqlCatalog. On Larry's PC SQLCATALOG_HOME can point at the master copy (R:\Apps\SqlCatalog\settings),
+    /// so what the editor saves goes straight into Git.
+    /// </summary>
     public string SettingsFolder { get; set; } = "";
+
+    /// <summary>
+    /// This machine's passwords. Blank = %APPDATA%\SqlCatalog\secrets.json -- always this Windows user's own
+    /// folder, even when the settings folder is elsewhere, so passwords never land in Git.
+    /// </summary>
+    public string SecretsFile { get; set; } = "";
+
+    /// <summary>SqlDance's config folder (environments, tracks, naming, machines). Blank = %SQLDANCE_CONFIG%, else %APPDATA%\SqlDance.</summary>
+    public string SqlDanceConfigFolder { get; set; } = "";
 
     /// <summary>SqlSleuth's settings.json, for its colors. Blank = %APPDATA%\SqlSleuth\settings.json.</summary>
     public string SqlSleuthSettingsFile { get; set; } = "";
@@ -165,18 +180,29 @@ public sealed class CatalogOptions
     public const string SqlDanceEnvVar = "SQLDANCE_CONFIG";
     public const string CatalogEnvVar = "SQLCATALOG_HOME";
 
-    internal string ResolveSqlDanceFolder() =>
+    /// <summary>%APPDATA%\SqlCatalog: this Windows user's own SqlCatalog folder (passwords, window layout).</summary>
+    public static string UserFolder => Path.Combine(AppData, "SqlCatalog");
+
+    public string ResolveSqlDanceFolder() =>
         FirstNonBlank(SqlDanceConfigFolder, System.Environment.GetEnvironmentVariable(SqlDanceEnvVar))
         ?? Path.Combine(AppData, "SqlDance");
 
-    internal string ResolveSettingsFolder() =>
-        FirstNonBlank(SettingsFolder, System.Environment.GetEnvironmentVariable(CatalogEnvVar))
-        ?? Path.Combine(AppData, "SqlCatalog");
+    public string ResolveSettingsFolder() =>
+        FirstNonBlank(SettingsFolder, System.Environment.GetEnvironmentVariable(CatalogEnvVar)) ?? UserFolder;
 
-    internal string ResolveSqlSleuthFile() =>
+    /// <summary>Why this settings folder is used, for status bars.</summary>
+    public string SettingsFolderSource() =>
+        !string.IsNullOrWhiteSpace(SettingsFolder) ? "set by the app"
+        : !string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable(CatalogEnvVar)) ? $"%{CatalogEnvVar}%"
+        : "%APPDATA% default";
+
+    public string ResolveSecretsFile() =>
+        FirstNonBlank(SecretsFile) ?? Path.Combine(UserFolder, "secrets.json");
+
+    public string ResolveSqlSleuthFile() =>
         FirstNonBlank(SqlSleuthSettingsFile) ?? Path.Combine(AppData, "SqlSleuth", "settings.json");
 
-    internal string ResolveMachineName() => FirstNonBlank(MachineName) ?? System.Environment.MachineName;
+    public string ResolveMachineName() => FirstNonBlank(MachineName) ?? System.Environment.MachineName;
 
     private static string AppData => System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData);
 

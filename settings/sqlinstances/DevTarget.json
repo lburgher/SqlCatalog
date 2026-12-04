@@ -1,0 +1,23 @@
+{
+  "Name": "DevTarget",
+  "FriendlyName": "ADS DEV",
+  "DisplayOrder": 40,
+  "Machine": "vm-i720-dev",
+  "ReachableFrom": [],
+  "Server": "sql-720-dev.westus3.cloudapp.azure.com",
+  "ServerOverrides": [
+    {
+      "Machine": "vm-i720-dev",
+      "Server": "localhost"
+    }
+  ],
+  "Database": "IATSE720_Dev",
+  "Auth": "Sql",
+  "Username": "SQLAdmin",
+  "PasswordSecret": "DevTarget.Password",
+  "TrustServerCertificate": true,
+  "Encrypt": "Mandatory",
+  "ConnectTimeoutSeconds": 30,
+  "CommandTimeoutSeconds": 3600,
+  "Notes": "SQL Server that receives the refreshed dev database"
+}

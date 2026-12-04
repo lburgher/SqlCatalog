@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    SqlCatalog.App  -  the SqlCatalog editor (SqlCatalog.exe): SQL instances,
+    passwords, app access lists and colors. WinForms built in code, like
+    SqlDance (no designer files).
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>SqlCatalog</AssemblyName>
+    <RootNamespace>SqlCatalog.App</RootNamespace>
+    <ApplicationIcon>SqlCatalog.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <ApplicationDefaultFont>Segoe UI, 9.75pt</ApplicationDefaultFont>
+    <Product>SqlCatalog</Product>
+    <Version>$(AppVersion)</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SqlCatalog\SqlCatalog.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="SqlCatalog.ico" LogicalName="SqlCatalog.ico" />
+  </ItemGroup>
+
+  <!-- BuildInfo.Version = AppVersion (Directory.Build.props), BuildInfo.BuildDate = UTC compile time -->
+  <Target Name="GenerateBuildInfo" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_BuildTimestamp>$([System.DateTime]::UtcNow.ToString("yyyy-MM-dd HH:mm")) UTC</_BuildTimestamp>
+      <_BIFile>$(IntermediateOutputPath)BuildInfo.cs</_BIFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <_BILine Include="// Auto-generated at build time -- do not edit manually" />
+      <_BILine Include="namespace SqlCatalog.App%3B" />
+      <_BILine Include="internal static class BuildInfo" />
+      <_BILine Include="{" />
+      <_BILine Include="    public const string Version   = &quot;$(AppVersion)&quot;%3B" />
+      <_BILine Include="    public const string BuildDate = &quot;$(_BuildTimestamp)&quot;%3B" />
+      <_BILine Include="}" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_BIFile)" Lines="@(_BILine)" Overwrite="true" />
+    <ItemGroup>
+      <Compile Include="$(_BIFile)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    After a successful publish (to $Deliverable): build the update package
+    ($Package\SqlCatalog-Update.zip) with tools\New-SqlCatalogPackage.ps1:
+    the published app plus the master settings (never secrets).
+  -->
+  <Target Name="MakeUpdatePackageAfterPublish" AfterTargets="Publish">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\tools\New-SqlCatalogPackage.ps1&quot; -DeliverableFolder &quot;$(PublishDir.TrimEnd('\'))&quot;" />
+  </Target>
+
+</Project>

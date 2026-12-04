@@ -1,0 +1,18 @@
+{
+  "Name": "ProdTarget",
+  "FriendlyName": "ADS FUTURE PROD",
+  "DisplayOrder": 30,
+  "Machine": "vm-i720-prod",
+  "ReachableFrom": [],
+  "Server": "sql-720-prod.westus3.cloudapp.azure.com",
+  "ServerOverrides": [],
+  "Database": "IATSE720_Prod",
+  "Auth": "Sql",
+  "Username": "SQLAdmin",
+  "PasswordSecret": "ProdTarget.Password",
+  "TrustServerCertificate": true,
+  "Encrypt": "Mandatory",
+  "ConnectTimeoutSeconds": 30,
+  "CommandTimeoutSeconds": 3600,
+  "Notes": "SQL Server that receives the refreshed prod database"
+}

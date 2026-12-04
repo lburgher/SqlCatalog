@@ -1,0 +1,18 @@
+{
+  "Name": "MtpProd",
+  "FriendlyName": "MTP LIVE PROD",
+  "DisplayOrder": 20,
+  "Machine": "mtpweb",
+  "ReachableFrom": [],
+  "Server": "mtpweb.iatselocal720.com",
+  "ServerOverrides": [],
+  "Database": "L720",
+  "Auth": "Sql",
+  "Username": "SQLAdmin",
+  "PasswordSecret": "MtpProd.Password",
+  "TrustServerCertificate": true,
+  "Encrypt": "Optional",
+  "ConnectTimeoutSeconds": 30,
+  "CommandTimeoutSeconds": 3600,
+  "Notes": "MTP Production on Azure VM-MTP - older version of SQL Server"
+}

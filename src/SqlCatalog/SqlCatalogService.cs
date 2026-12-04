@@ -7,12 +7,17 @@
 //    var dbs  = await catalog.GetDatabasesAsync("CommMgrDashboard");
 //    var conn = catalog.BuildConnectionString(dbs[0], "CommMgr Dashboard");
 //
-//  It reads SqlDance's settings (SQL instances, environments, tracks, naming,
-//  secrets) and SqlCatalog's own (apps\*.json, colors.json), and finds the
-//  previous copies (Prev1, Prev2 ...) that actually exist on each server.
-//  Files are re-read when they change; nothing is ever written.
+//  It reads SqlCatalog's own settings (sqlinstances\*.json, apps\*.json,
+//  colors.json, and this machine's passwords in %APPDATA%\SqlCatalog\secrets.json)
+//  and, from SqlDance's folder, the environments, tracks and naming rules.
+//  It finds the previous copies (Prev1, Prev2 ...) that actually exist on
+//  each server. Files are re-read when they change; nothing is written here
+//  (the SqlCatalog editor writes, through CatalogStore).
 //
 //  Thread-safe: one instance can serve a whole web app.
+//
+//  2026-12-04  LDB/Claude - SQL instances and passwords are read from SqlCatalog's
+//                            own folders now, no longer from SqlDance's
 // ============================================================
 
 using System.Collections.Concurrent;
@@ -29,6 +34,7 @@ public sealed class CatalogSnapshot
 {
     public string SqlDanceFolder { get; init; } = "";
     public string SettingsFolder { get; init; } = "";
+    public string SecretsFile { get; init; } = "";
     public string MachineName { get; init; } = "";
 
     public Dictionary<string, SqlInstanceDef> Instances { get; init; } = new(StringComparer.OrdinalIgnoreCase);
@@ -48,13 +54,7 @@ public sealed class CatalogSnapshot
 
 public sealed class SqlCatalogService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-        Converters = { new JsonStringEnumConverter() }
-    };
+    private static JsonSerializerOptions JsonOptions => CatalogJson.Options;
 
     private readonly CatalogOptions _options;
     private readonly object _lock = new();
@@ -96,7 +96,14 @@ public sealed class SqlCatalogService
     private DateTime LatestWrite()
     {
         var latest = DateTime.MinValue;
-        foreach (var folder in new[] { _options.ResolveSqlDanceFolder(), _options.ResolveSettingsFolder() })
+        string dance = _options.ResolveSqlDanceFolder();
+        var folders = new[]
+        {
+            _options.ResolveSettingsFolder(),
+            Path.Combine(dance, "environments"),
+            Path.Combine(dance, "tracks")
+        };
+        foreach (var folder in folders)
         {
             if (!Directory.Exists(folder)) continue;
             foreach (var file in Directory.EnumerateFiles(folder, "*.json", SearchOption.AllDirectories))
@@ -105,12 +112,16 @@ public sealed class SqlCatalogService
                 if (t > latest) latest = t;
             }
         }
-        var sleuth = _options.ResolveSqlSleuthFile();
-        if (File.Exists(sleuth))
+        foreach (var file in new[] { _options.ResolveSqlSleuthFile(), _options.ResolveSecretsFile(), Path.Combine(dance, "naming.json") })
         {
-            var t = File.GetLastWriteTimeUtc(sleuth);
+            if (!File.Exists(file)) continue;
+            var t = File.GetLastWriteTimeUtc(file);
             if (t > latest) latest = t;
         }
+        // A file deleted or renamed leaves the latest time unchanged, so count the instance files too
+        string inst = Path.Combine(_options.ResolveSettingsFolder(), "sqlinstances");
+        if (Directory.Exists(inst))
+            latest = latest.AddTicks(Directory.GetFiles(inst, "*.json").Length);
         return latest;
     }
 
@@ -119,11 +130,14 @@ public sealed class SqlCatalogService
         var problems = new List<string>();
         string danceFolder = _options.ResolveSqlDanceFolder();
         string settingsFolder = _options.ResolveSettingsFolder();
+        string secretsFile = _options.ResolveSecretsFile();
 
+        if (!Directory.Exists(Path.Combine(settingsFolder, "sqlinstances")))
+            problems.Add($"SqlCatalog has no SQL instances yet: {Path.Combine(settingsFolder, "sqlinstances")} was not found.");
         if (!Directory.Exists(danceFolder))
-            problems.Add($"SqlDance's settings folder was not found: {danceFolder}");
+            problems.Add($"SqlDance's settings folder (environments, tracks) was not found: {danceFolder}");
 
-        var instances = ReadFolder<SqlInstanceDef>(Path.Combine(danceFolder, "sqlinstances"), problems, (x, n) => x.Name = n);
+        var instances = ReadFolder<SqlInstanceDef>(Path.Combine(settingsFolder, "sqlinstances"), problems, (x, n) => x.Name = n);
         var environments = ReadFolder<EnvironmentDef>(Path.Combine(danceFolder, "environments"), problems, (x, n) => x.Name = n);
         var tracks = ReadFolder<TrackDef>(Path.Combine(danceFolder, "tracks"), problems, (x, n) => x.Name = n);
         var apps = ReadFolder<AppAccess>(Path.Combine(settingsFolder, "apps"), problems, (x, n) => x.App = n);
@@ -132,12 +146,13 @@ public sealed class SqlCatalogService
         {
             SqlDanceFolder = danceFolder,
             SettingsFolder = settingsFolder,
+            SecretsFile = secretsFile,
             MachineName = _options.ResolveMachineName(),
             Instances = instances.ToDictionary(i => i.Name, StringComparer.OrdinalIgnoreCase),
             Environments = environments.ToDictionary(e => e.Name, StringComparer.OrdinalIgnoreCase),
             Tracks = tracks,
             Naming = ReadFile<NamingDef>(Path.Combine(danceFolder, "naming.json"), problems) ?? new NamingDef(),
-            Secrets = ReadFile<Dictionary<string, SecretEntry>>(Path.Combine(danceFolder, "secrets.json"), problems)
+            Secrets = ReadFile<Dictionary<string, SecretEntry>>(secretsFile, problems)
                       is { } s ? new(s, StringComparer.OrdinalIgnoreCase) : new(StringComparer.OrdinalIgnoreCase),
             Colors = CaseInsensitive(ReadFile<CatalogColors>(Path.Combine(settingsFolder, "colors.json"), problems)),
             Apps = apps.ToDictionary(a => a.App, StringComparer.OrdinalIgnoreCase),
@@ -201,13 +216,19 @@ public sealed class SqlCatalogService
     /// <paramref name="findPrevious"/> is false), and any databases listed by hand.
     /// Ordered by environment, then track, then copy.
     /// </summary>
-    public async Task<List<CatalogDatabase>> GetDatabasesAsync(
+    public Task<List<CatalogDatabase>> GetDatabasesAsync(
         string appName,
+        bool findPrevious = true,
+        CancellationToken ct = default) =>
+        GetDatabasesAsync(GetAppAccess(appName) ?? new AppAccess { App = appName }, findPrevious, ct);
+
+    /// <summary>The same for an access list that may not be saved yet (the editor's Preview).</summary>
+    public async Task<List<CatalogDatabase>> GetDatabasesAsync(
+        AppAccess access,
         bool findPrevious = true,
         CancellationToken ct = default)
     {
         var snap = Snapshot;
-        var access = GetAppAccess(appName) ?? new AppAccess { App = appName };
         var result = new List<CatalogDatabase>();
 
         var rows = (from track in snap.Tracks
@@ -287,7 +308,7 @@ public sealed class SqlCatalogService
     // Connections
     // ============================================================
 
-    /// <summary>A connection string for this database, with the password from SqlDance's secrets.</summary>
+    /// <summary>A connection string for this database, with the password from SqlCatalog's secrets.json.</summary>
     /// <param name="applicationName">Shown as program_name in sys.dm_exec_sessions, e.g. "CommMgr Dashboard".</param>
     [SupportedOSPlatform("windows")]
     public string BuildConnectionString(CatalogDatabase database, string applicationName) =>
@@ -297,53 +318,8 @@ public sealed class SqlCatalogService
     public string BuildConnectionString(SqlInstanceDef instance, string? database, string applicationName)
     {
         var snap = Snapshot;
-        string server = instance.ServerFor(snap.MachineName);
-        if (string.IsNullOrWhiteSpace(server))
-            throw new InvalidOperationException($"SQL instance '{instance.Name}' has no Server in SqlDance's settings.");
-
-        var b = new SqlConnectionStringBuilder
-        {
-            DataSource = server,
-            InitialCatalog = string.IsNullOrWhiteSpace(database)
-                ? (string.IsNullOrWhiteSpace(instance.Database) ? "master" : instance.Database)
-                : database,
-            TrustServerCertificate = instance.TrustServerCertificate,
-            ConnectTimeout = instance.ConnectTimeoutSeconds > 0 ? instance.ConnectTimeoutSeconds : 30,
-            ApplicationName = applicationName,
-            Encrypt = (instance.Encrypt ?? "").Trim().ToLowerInvariant() switch
-            {
-                "mandatory" or "true" => SqlConnectionEncryptOption.Mandatory,
-                "strict" => SqlConnectionEncryptOption.Strict,
-                _ => SqlConnectionEncryptOption.Optional
-            }
-        };
-
-        switch (instance.Auth)
-        {
-            case SqlAuthMode.Sql:
-                b.UserID = instance.Username;
-                b.Password = GetSecret(snap, instance.PasswordSecret, instance.Name);
-                break;
-            case SqlAuthMode.Windows:
-                b.IntegratedSecurity = true;
-                break;
-            case SqlAuthMode.EntraInteractive:
-                b.Authentication = SqlAuthenticationMethod.ActiveDirectoryInteractive;
-                if (!string.IsNullOrWhiteSpace(instance.Username)) b.UserID = instance.Username;
-                break;
-            case SqlAuthMode.EntraIntegrated:
-                b.Authentication = SqlAuthenticationMethod.ActiveDirectoryIntegrated;
-                break;
-            case SqlAuthMode.EntraPassword:
-#pragma warning disable CS0618 // deprecated by Microsoft but still works
-                b.Authentication = SqlAuthenticationMethod.ActiveDirectoryPassword;
-#pragma warning restore CS0618
-                b.UserID = instance.Username;
-                b.Password = GetSecret(snap, instance.PasswordSecret, instance.Name);
-                break;
-        }
-
-        return b.ConnectionString;
+        return CatalogConnections.Build(instance, instance.ServerFor(snap.MachineName), database, applicationName,
+            () => GetSecret(snap, instance.PasswordSecret, instance.Name));
     }
 
     /// <summary>True when the instance's password is in secrets.json (or none is needed).</summary>
@@ -356,12 +332,12 @@ public sealed class SqlCatalogService
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new InvalidOperationException(
-                $"SQL instance '{instanceName}' uses a SQL login but names no PasswordSecret in SqlDance's settings.");
+                $"SQL instance '{instanceName}' uses a SQL login but names no password. Set it in SqlCatalog.");
 
         if (!snap.Secrets.TryGetValue(name.Trim(), out var entry))
             throw new KeyNotFoundException(
                 $"The password '{name}' for '{instanceName}' is not set on this machine. " +
-                "Add it in SqlDance: Configure > Secrets.");
+                "Set it in SqlCatalog: Passwords tab (or Edit on the SQL instance).");
 
         return Dpapi.Unprotect(entry.Value);
     }
@@ -519,7 +495,8 @@ public sealed class SqlCatalogService
         return s.Colors.UseSqlSleuthColors ? s.SleuthColors.Server(server, instance.Server) : null;
     }
 
-    internal static bool IsHex(string? value) =>
+    /// <summary>True for a color written #RRGGBB.</summary>
+    public static bool IsHex(string? value) =>
         !string.IsNullOrWhiteSpace(value) && Regex.IsMatch(value.Trim(), "^#[0-9A-Fa-f]{6}$");
 }
 
