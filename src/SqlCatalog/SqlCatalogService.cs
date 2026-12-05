@@ -477,7 +477,7 @@ public sealed class SqlCatalogService
         if (s.Colors.Databases.TryGetValue(CatalogDatabase.MakeKey(instance.Name, database), out var own) && IsHex(own))
             return own.Trim();
 
-        if (s.Colors.UseSqlSleuthColors && s.SleuthColors.Database(server, instance.Server, database) is { } sleuth)
+        if (s.Colors.UseSqlSleuthColors && s.SleuthColors.Database(database, instance.Name, server, instance.Server) is { } sleuth)
             return sleuth;
 
         if (s.Colors.Environments.TryGetValue(environment.Trim(), out var envColor) && IsHex(envColor))
@@ -492,7 +492,7 @@ public sealed class SqlCatalogService
         if (s.Colors.Instances.TryGetValue(instance.Name, out var own) && IsHex(own))
             return own.Trim();
 
-        return s.Colors.UseSqlSleuthColors ? s.SleuthColors.Server(server, instance.Server) : null;
+        return s.Colors.UseSqlSleuthColors ? s.SleuthColors.Server(instance.Name, server, instance.Server) : null;
     }
 
     /// <summary>True for a color written #RRGGBB.</summary>
@@ -541,9 +541,10 @@ internal sealed class SqlSleuthColors
     public string? Server(params string[] addresses) =>
         Find(addresses) is { } p && SqlCatalogService.IsHex(p.Color) ? p.Color.Trim() : null;
 
-    public string? Database(string address1, string address2, string database)
+    /// <summary>The database's color; SQL Sleuth keys its servers by SqlCatalog instance name (or, before 4.1, by address).</summary>
+    public string? Database(string database, params string[] addresses)
     {
-        var p = Find(address1, address2);
+        var p = Find(addresses);
         if (p == null) return null;
         foreach (var kv in p.DatabaseColors)
             if (kv.Key.Equals(database, StringComparison.OrdinalIgnoreCase) && SqlCatalogService.IsHex(kv.Value))

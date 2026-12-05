@@ -9,7 +9,8 @@
 //    a server's color          -> Instances["<Instance>"]
 //    a database's color        -> Databases["<Instance>/<Database>"]
 //
-//  A SqlSleuth server is matched to an instance by address: the
+//  A SqlSleuth server is matched to an instance by name (SQL Sleuth
+//  4.1 and later keep SqlCatalog's instance names) or by address: the
 //  instance's Server, or any machine's address for it (Server per
 //  machine). "tcp:" and ",1433" are ignored, and case. Servers that
 //  match no instance are reported, not imported.
@@ -68,6 +69,7 @@ public static class SqlSleuthImport
         var byAddress = new Dictionary<string, SqlInstanceDef>(StringComparer.OrdinalIgnoreCase);
         foreach (var inst in instances)
         {
+            byAddress.TryAdd(Normalize(inst.Name), inst);          // SQL Sleuth 4.1+ keys its servers by instance name
             foreach (var a in new[] { inst.Server }.Concat((inst.ServerOverrides ?? new()).Select(o => o.Server)))
                 if (!string.IsNullOrWhiteSpace(a)) byAddress.TryAdd(Normalize(a), inst);
         }
