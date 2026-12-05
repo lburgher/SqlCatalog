@@ -1,0 +1,18 @@
+{
+  "Name": "LarryTarget",
+  "FriendlyName": "LDB TEST",
+  "DisplayOrder": 90,
+  "Machine": "LARRYI9",
+  "ReachableFrom": [],
+  "Server": "LARRYI9\\SQL2025ENT",
+  "ServerOverrides": [],
+  "Database": "ADS_PROD_COPY",
+  "Auth": "Windows",
+  "Username": "Larry",
+  "PasswordSecret": "LarryTarget.Password",
+  "TrustServerCertificate": true,
+  "Encrypt": "Mandatory",
+  "ConnectTimeoutSeconds": 15,
+  "CommandTimeoutSeconds": 3600,
+  "Notes": "Local testing"
+}

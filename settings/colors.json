@@ -1,14 +1,18 @@
 {
-  "UseSqlSleuthColors": true,
-
-  "Environments": {
-    "Live": "#C62828",
-    "Work": "#6A1B9A",
-    "Prod": "#E65100",
-    "Stage": "#F9A825",
-    "Dev": "#2E7D32"
+  "Instances": {
+    "AdsProd": "#FF8040",
+    "DevTarget": "#00FF40",
+    "ProdTarget": "#FF0000"
   },
-
-  "Instances": {},
-  "Databases": {}
+  "Databases": {
+    "AdsProd/DispatchProdDB01": "#FF8040",
+    "DevTarget/ADS_Sync": "#80FFFF",
+    "DevTarget/IATSE720_Dev": "#80FF80",
+    "DevTarget/IATSE720_Pilot": "#000000",
+    "DevTarget/L720_Dev": "#0080C0",
+    "ProdTarget/IATSE720_Prod": "#FF0000",
+    "ProdTarget/IATSE720_Stage": "#0000FF"
+  },
+  "Environments": {},
+  "UseSqlSleuthColors": false
 }

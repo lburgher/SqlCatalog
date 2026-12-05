@@ -1,9 +1,13 @@
 {
   "App": "SqlSleuth",
-  "Description": "SQL Sleuth: finds, compares and copies SQL objects between databases. Can look at every database; opens on ADS Dev.",
-  "Allow": [],
-  "Deny": [],
-  "IncludePrevious": true,
-  "Default": "ADS.Dev",
+  "Description": "",
+  "Allow": [
+    "ADS.*"
+  ],
+  "Deny": [
+    "MTP.*"
+  ],
+  "IncludePrevious": false,
+  "Default": "",
   "Extra": []
 }
