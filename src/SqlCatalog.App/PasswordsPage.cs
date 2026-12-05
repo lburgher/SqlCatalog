@@ -165,37 +165,62 @@ internal sealed class PasswordsPage : UserControl, IPage
         };
         if (open.ShowDialog(this) != DialogResult.OK) return;
 
-        string? pass = PassphraseDialog.Ask(this, twice: false, $"Passphrase for {Path.GetFileName(open.FileName)}:");
-        if (pass == null) return;
+        if (ImportFile(this, _store, open.FileName))
+        {
+            Reload();
+            _changed();
+        }
+    }
 
+    /// <summary>
+    /// Asks for the file's passphrase (again after a wrong one), lets the user pick which passwords to store,
+    /// and stores them. True when any were stored. Also used by "SqlCatalog.exe --import-passwords" (Setup).
+    /// </summary>
+    internal static bool ImportFile(IWin32Window? owner, CatalogStore store, string file)
+    {
         SecretBundleContent content;
-        try { content = SecretBundle.Read(File.ReadAllBytes(open.FileName), pass); }
-        catch (Exception ex) { Ui.Error(this, "Could not open the file: " + ex.Message); return; }
+        while (true)
+        {
+            string? pass = PassphraseDialog.Ask(owner!, twice: false, $"Passphrase for {Path.GetFileName(file)}:");
+            if (pass == null) return false;
+            try
+            {
+                content = SecretBundle.Read(File.ReadAllBytes(file), pass);
+                break;
+            }
+            catch (Exception ex)
+            {
+                Ui.Error(owner, "Could not open the file: " + ex.Message + "\r\n\r\nCheck the passphrase and try again.");
+            }
+        }
 
-        var used = _store.LoadInstances(out _).Select(i => i.PasswordSecret.Trim()).Where(n => n.Length > 0)
+        var used = store.LoadInstances(out _).Select(i => i.PasswordSecret.Trim()).Where(n => n.Length > 0)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var choices = content.Secrets.Where(s => s.Name.Trim().Length > 0 && s.Value.Length > 0).Select(s =>
         {
             string note = used.Contains(s.Name) ? "" : "   (no SQL instance uses it -- probably SqlDance's own)";
-            if (_store.Secrets.Has(s.Name)) note += "   (replaces the one here)";
+            if (store.Secrets.Has(s.Name)) note += "   (replaces the one here)";
             return (s.Name, s.Name + note, used.Contains(s.Name));
         }).ToList();
-        if (choices.Count == 0) { Ui.Info(this, "The file holds no passwords."); return; }
+        if (choices.Count == 0) { Ui.Info(owner, "The file holds no passwords."); return false; }
 
-        var chosen = ChooseDialog.Ask(this, "Import passwords",
+        var chosen = ChooseDialog.Ask(owner!, "Import passwords",
             $"From {content.Machine} ({content.User}), exported {content.ExportedLocal:yyyy-MM-dd HH:mm}. Which ones should be stored here?",
             choices);
-        if (chosen == null || chosen.Count == 0) return;
+        if (chosen == null || chosen.Count == 0) return false;
 
         try
         {
             foreach (var s in content.Secrets.Where(s => chosen.Contains(s.Name, StringComparer.OrdinalIgnoreCase)))
-                _store.Secrets.Set(s.Name, s.Value, s.Scope);
-            Reload();
-            _changed();
-            Ui.Info(this, $"{chosen.Count} password(s) stored on this machine.\r\n\r\nYou can delete {Path.GetFileName(open.FileName)} now.");
+                store.Secrets.Set(s.Name, s.Value, s.Scope);
+            Ui.Info(owner, $"{chosen.Count} password(s) stored on this machine.\r\n\r\nYou can delete {Path.GetFileName(file)} now.");
+            return true;
         }
-        catch (Exception ex) { Ui.Error(this, "Import failed: " + ex.Message); }
+        catch (Exception ex)
+        {
+            Ui.Error(owner, "Import failed: " + ex.Message);
+            return false;
+        }
     }
 }
 

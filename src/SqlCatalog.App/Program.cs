@@ -9,8 +9,12 @@
 //    SqlCatalog.exe                     open the editor
 //    SqlCatalog.exe --instance <Name>   open the editor on that SQL instance
 //    SqlCatalog.exe --passwords         open the editor on the Passwords tab
+//    SqlCatalog.exe --import-passwords <file>
+//                                       import a passwords file (asks for its passphrase),
+//                                       then exit; used by the colleague Setup
 //
 //  2026-12-04  LDB/Claude - Original
+//  2026-12-05  LDB/Claude - --import-passwords
 // ============================================================
 
 namespace SqlCatalog.App;
@@ -24,10 +28,12 @@ internal static class Program
 
         string? instance = null;
         bool passwords = false;
+        string? importFile = null;
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i].Equals("--instance", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length) instance = args[++i];
             else if (args[i].Equals("--passwords", StringComparison.OrdinalIgnoreCase)) passwords = true;
+            else if (args[i].Equals("--import-passwords", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length) importFile = args[++i];
         }
 
         var store = new CatalogStore(new CatalogOptions());
@@ -44,6 +50,18 @@ internal static class Program
         catch (Exception ex)
         {
             Ui.Error(null, "Moving SqlDance's SQL settings to SqlCatalog failed:\r\n\r\n" + ex.Message);
+        }
+
+        if (importFile != null)
+        {
+            if (!File.Exists(importFile))
+            {
+                Ui.Error(null, "The passwords file was not found:\r\n" + importFile);
+                Environment.ExitCode = 2;
+                return;
+            }
+            Environment.ExitCode = PasswordsPage.ImportFile(null, store, importFile) ? 0 : 1;
+            return;
         }
 
         Application.Run(new MainForm(store, instance, passwords));
