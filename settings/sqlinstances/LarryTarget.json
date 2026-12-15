@@ -3,9 +3,16 @@
   "FriendlyName": "LDB TEST",
   "DisplayOrder": 90,
   "Machine": "LARRYI9",
-  "ReachableFrom": [],
+  "ReachableFrom": [
+    "LARRYI9"
+  ],
   "Server": "LARRYI9\\SQL2025ENT",
-  "ServerOverrides": [],
+  "ServerOverrides": [
+    {
+      "Machine": "LARRYI9",
+      "Server": "LARRYI9\\SQL2025ENT"
+    }
+  ],
   "Database": "ADS_PROD_COPY",
   "Auth": "Windows",
   "Username": "Larry",

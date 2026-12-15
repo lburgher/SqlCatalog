@@ -1,12 +1,19 @@
 {
   "App": "CommMgrDashboard",
   "Description": "CommMgr Dashboard: monitors and controls the CommMgr processes in an ADS database.",
-
-  "Allow": [ "ADS.*" ],
+  "Allow": [
+    "ADS.*"
+  ],
   "Deny": [],
-
   "IncludePrevious": true,
   "Default": "ADS.Live",
-
-  "Extra": []
+  "Extra": [
+    {
+      "Label": "LARRYI9 - ADS_PROD_COPY",
+      "Track": "ADS",
+      "Environment": "LARRYI9",
+      "SqlInstance": "LarryTarget",
+      "Database": "ADS_PROD_COPY"
+    }
+  ]
 }
