@@ -17,3 +17,7 @@ secrets.json
 settings/**/deleted/
 *.bak
 *.tmp
+
+# CommMgr Dashboard keeps its saved queries in its own repository (settings\queries.json) now.
+# Its old place here is ignored in case a not-yet-updated dashboard still writes it.
+settings/CommMgrDashboard/
