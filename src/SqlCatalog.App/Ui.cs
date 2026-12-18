@@ -327,20 +327,28 @@ internal static class Ui
 /// <summary>A one-line text question (a new name, for example).</summary>
 internal sealed class TextPrompt : Form
 {
-    private readonly ComboBox _box = new() { Width = 420, DropDownStyle = ComboBoxStyle.DropDown };
+    private readonly ComboBox _box = new() { DropDownStyle = ComboBoxStyle.DropDown, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, 6, 0, 0) };
 
     public string Value => _box.Text.Trim();
 
     private TextPrompt(string title, string label, string initial, Func<string, string?>? check, IEnumerable<string>? suggestions)
     {
         foreach (var s in suggestions ?? Enumerable.Empty<string>()) _box.Items.Add(s);
-        Ui.Dialog(this, title, 470, 170);
+        Ui.Dialog(this, title, 560, 190);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         _box.Text = initial;
-        var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(12) };
-        panel.Controls.Add(new Label { Text = label, AutoSize = true, MaximumSize = new Size(430, 0) });
-        panel.Controls.Add(_box);
+        // The prompt on top, the box below it across the whole width (a flow panel used to wrap
+        // the box into a narrow column beside a two-line prompt).
+        var panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(12) };
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var prompt = new Label { Text = label, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
+        panel.Controls.Add(prompt, 0, 0);
+        panel.Controls.Add(_box, 0, 1);
+        panel.Resize += (_, _) => prompt.MaximumSize = new Size(Math.Max(100, panel.ClientSize.Width - panel.Padding.Horizontal), 0);
         Controls.Add(panel);
         Controls.Add(Ui.OkCancel(this, onOk: () =>
         {
