@@ -65,5 +65,8 @@ public sealed class MachineDef
     public string MachineName { get; set; } = "";
     public string FriendlyName { get; set; } = "";
 
+    /// <summary>Someone's own computer, not the client's: left out of Export All Settings' recommended choice.</summary>
+    public bool Personal { get; set; }
+
     public string DisplayName => SqlInstanceDef.Label(FriendlyName, MachineName);
 }

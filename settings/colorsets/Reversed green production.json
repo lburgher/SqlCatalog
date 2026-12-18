@@ -1,0 +1,25 @@
+{
+  "Name": "Reversed (green = production)",
+  "Description": "Green means production and red means development: the traffic-light colors with red and green swapped. Blues and purples are the same.",
+  "Environments": {
+    "Dev": "#7D2E32",
+    "Live": "#28C628",
+    "Prod": "#51E600",
+    "Stage": "#A8F925",
+    "Work": "#6A1B9A"
+  },
+  "Instances": {
+    "AdsProd": "#80FF40",
+    "DevTarget": "#FF0040",
+    "ProdTarget": "#00FF00"
+  },
+  "Databases": {
+    "AdsProd/DispatchProdDB01": "#80FF40",
+    "DevTarget/ADS_Sync": "#80FFFF",
+    "DevTarget/IATSE720_Dev": "#FF8080",
+    "DevTarget/IATSE720_Pilot": "#000000",
+    "DevTarget/L720_Dev": "#0080C0",
+    "ProdTarget/IATSE720_Prod": "#00FF00",
+    "ProdTarget/IATSE720_Stage": "#0000FF"
+  }
+}

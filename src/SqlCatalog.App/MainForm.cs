@@ -104,6 +104,14 @@ internal sealed class MainForm : Form
         });
         file.DropDownItems.Add("Move SqlDance's SQL settings &again...", null, (_, _) => MoveAgain());
         file.DropDownItems.Add(new ToolStripSeparator());
+        file.DropDownItems.Add("&Export All Settings...", null, (_, _) => ExportSettingsDialog.Show(this, _store));
+        file.DropDownItems.Add("I&mport Settings...", null, (_, _) =>
+        {
+            if (!ImportSettingsDialog.Run(this, _store)) return;
+            foreach (TabPage tab in _tabs.TabPages)
+                if (tab.Controls.Count > 0 && tab.Controls[0] is IPage p) p.Reload();
+        });
+        file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add("E&xit", null, (_, _) => Close());
 
         var help = new ToolStripMenuItem("&Help");

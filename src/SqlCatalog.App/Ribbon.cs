@@ -42,6 +42,8 @@ internal static class Glyph
     public const char View = '';
     public const char Save = '';
     public const char Undo = '';
+    public const char ColorSet = '\uE790';     // Color (palette)
+    public const char Reverse = '\uE8AB';      // Switch
 }
 
 internal sealed class Ribbon : FlowLayoutPanel

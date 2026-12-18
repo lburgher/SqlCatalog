@@ -12,6 +12,7 @@
 //  2026-12-04  LDB/Claude - Clear button / Delete key; Import from SqlSleuth; bold headings
 //  2026-12-04  LDB/Claude - Ribbon with Save / Undo, the same two buttons at the bottom right;
 //                            Import from SqlSleuth moved to the File menu
+//  2026-12-18  LDB/Claude - Color sets: Apply a set, Save as a set, Reverse red/green (ColorSets.cs)
 // ============================================================
 
 namespace SqlCatalog.App;
@@ -39,6 +40,10 @@ internal sealed class ColorsPage : UserControl, IPage
         var g = buttons.Group("Changes");
         _save = g.Add("Save", Glyph.Save, (_, _) => Save(), tip: "Save colors.json");
         g.Add("Undo", Glyph.Undo, (_, _) => Undo(), tip: "Throw away the changes not saved yet");
+        var sets = buttons.Group("Color sets");
+        sets.Add("Apply Set", Glyph.ColorSet, (_, _) => ApplySet(), tip: "Put a ready-made color set into the grids (Save to keep it)");
+        sets.Add("Save as Set", Glyph.Save, (_, _) => SaveAsSet(), tip: "Save the colors in the grids as a color set (changes the set for future setups)");
+        sets.Add("Reverse", Glyph.Reverse, (_, _) => ReverseColors(), tip: "Swap red and green (and orange / yellow-green) in the grids; blues and purples stay");
 
         // The same two at the bottom right, and the SqlSleuth box at the bottom left
         _saveBottom = Ui.Button("Save", (_, _) => Save(), 100);
@@ -161,7 +166,24 @@ internal sealed class ColorsPage : UserControl, IPage
         _loading = true;
         try
         {
-            var colors = _store.LoadColors();
+            ShowColors(_store.LoadColors());
+        }
+        finally
+        {
+            _loading = false;
+            _dirty = false;
+            _save.Text = "Save";
+            _saveBottom.Text = "Save";
+        }
+    }
+
+    /// <summary>Fills the grids with these colors (marks nothing as changed).</summary>
+    private void ShowColors(CatalogColors colors)
+    {
+        bool was = _loading;
+        _loading = true;
+        try
+        {
             _sleuth.Checked = colors.UseSqlSleuthColors;
 
             var envNames = _store.LoadSqlDanceEnvironments().Select(e => e.Name)
@@ -175,13 +197,77 @@ internal sealed class ColorsPage : UserControl, IPage
 
             Fill(_databases, colors.Databases.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList(), colors.Databases);
         }
-        finally
+        finally { _loading = was; }
+    }
+
+    // ---- Color sets ----------------------------------------------------------------------
+
+    /// <summary>Apply Set: a set's colors go into the grids, as a change to Save (or Undo).</summary>
+    private void ApplySet()
+    {
+        var sets = _store.LoadColorSets(out var problems);
+        if (sets.Count == 0)
         {
-            _loading = false;
-            _dirty = false;
-            _save.Text = "Save";
-            _saveBottom.Text = "Save";
+            Ui.Info(this, $"There are no color sets yet ({_store.ColorSetsFolder}).\r\n\r\nUse Save as Set to make one from the colors here." +
+                          (problems.Count > 0 ? "\r\n\r\nUnreadable:\r\n" + string.Join("\r\n", problems) : ""));
+            return;
         }
+        var set = ColorSetChooser.Ask(this, "Apply a color set", "Which colors should the grids get? They replace the colors shown now; Save keeps them, Undo goes back.", sets);
+        if (set == null) return;
+        ShowColors(set.ToColors(_sleuth.Checked));
+        MarkDirty();
+    }
+
+    /// <summary>Save as Set: the colors in the grids become a color set (new, or replacing one).</summary>
+    private void SaveAsSet()
+    {
+        if (ReadGrids(out var colors) is { } problem) { Ui.Error(this, problem); return; }
+        var existing = _store.LoadColorSets(out _);
+        string? name = TextPrompt.Ask(this, "Save as a color set",
+            "Name of the color set. Pick an existing name to replace that set (its old file is kept as .bak).",
+            existing.FirstOrDefault()?.Name ?? ColorSet.TrafficLightName,
+            check: n => n.Trim().Length == 0 ? "Type a name." : null,
+            suggestions: existing.Select(s => s.Name).Concat(new[] { ColorSet.TrafficLightName, ColorSet.ReversedName })
+                                 .Distinct(StringComparer.OrdinalIgnoreCase));
+        if (name == null) return;
+        var old = existing.FirstOrDefault(s => s.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (old != null && !Ui.Ask(this, $"Replace the color set \"{old.Name}\" with the colors shown here?")) return;
+        try
+        {
+            string file = _store.SaveColorSet(ColorSet.From(name, old?.Description ?? "", colors));
+            Ui.Info(this, $"Saved the color set \"{name.Trim()}\":\r\n{file}\r\n\r\n" +
+                          "Future setups and settings files carry it. Your own colors were not changed (Save does that).");
+        }
+        catch (Exception ex) { Ui.Error(this, "Saving the color set failed: " + ex.Message); }
+    }
+
+    /// <summary>Reverse: red and green swap places in the grids (see ColorMath.Reverse), as a change to Save or Undo.</summary>
+    private void ReverseColors()
+    {
+        if (ReadGrids(out var colors) is { } problem) { Ui.Error(this, problem); return; }
+        var reversed = ColorMath.Reverse(ColorSet.From("", "", colors), "", "");
+        ShowColors(reversed.ToColors(_sleuth.Checked));
+        MarkDirty();
+    }
+
+    /// <summary>The colors in the grids, or a problem to show (a color that isn't #RRGGBB, a database without Instance/).</summary>
+    private string? ReadGrids(out CatalogColors colors)
+    {
+        _envs.EndEdit(); _instances.EndEdit(); _databases.EndEdit();
+        colors = new CatalogColors
+        {
+            UseSqlSleuthColors = _sleuth.Checked,
+            Environments = Read(_envs, out var b1),
+            Instances = Read(_instances, out var b2),
+            Databases = Read(_databases, out var b3)
+        };
+        var bad = b1.Concat(b2).Concat(b3).ToList();
+        if (bad.Count > 0)
+            return "These are not colors like #2E7D32:\r\n\r\n" + string.Join("\r\n", bad);
+        var noSlash = colors.Databases.Keys.Where(k => !k.Contains('/')).ToList();
+        if (noSlash.Count > 0)
+            return "Single databases are written Instance/Database, e.g. DevTarget/IATSE720_Dev:\r\n\r\n" + string.Join("\r\n", noSlash);
+        return null;
     }
 
     private static void Fill(DataGridView g, List<string> names, Dictionary<string, string> colors)
@@ -279,24 +365,9 @@ internal sealed class ColorsPage : UserControl, IPage
 
     private bool Save()
     {
-        _envs.EndEdit(); _instances.EndEdit(); _databases.EndEdit();
-        var colors = new CatalogColors
+        if (ReadGrids(out var colors) is { } problem)
         {
-            UseSqlSleuthColors = _sleuth.Checked,
-            Environments = Read(_envs, out var b1),
-            Instances = Read(_instances, out var b2),
-            Databases = Read(_databases, out var b3)
-        };
-        var bad = b1.Concat(b2).Concat(b3).ToList();
-        if (bad.Count > 0)
-        {
-            Ui.Error(this, "These are not colors like #2E7D32:\r\n\r\n" + string.Join("\r\n", bad));
-            return false;
-        }
-        var noSlash = colors.Databases.Keys.Where(k => !k.Contains('/')).ToList();
-        if (noSlash.Count > 0)
-        {
-            Ui.Error(this, "Single databases are written Instance/Database, e.g. DevTarget/IATSE720_Dev:\r\n\r\n" + string.Join("\r\n", noSlash));
+            Ui.Error(this, problem);
             return false;
         }
         try
@@ -320,5 +391,35 @@ internal sealed class ColorsPage : UserControl, IPage
         _dirty = false;
         Reload();
         return true;
+    }
+}
+
+/// <summary>Pick one color set from a list (with each set's description). Null when cancelled.</summary>
+internal sealed class ColorSetChooser : Form
+{
+    private readonly ListBox _list = new() { Dock = DockStyle.Fill, IntegralHeight = false };
+    private readonly Label _about = new() { Dock = DockStyle.Bottom, AutoSize = false, Height = 60, Padding = new Padding(0, 6, 0, 0) };
+
+    private ColorSetChooser(string title, string text, IReadOnlyList<ColorSet> sets)
+    {
+        Ui.Dialog(this, title, 560, 360);
+        foreach (var s in sets) _list.Items.Add(s.Name);
+        _list.SelectedIndexChanged += (_, _) =>
+            _about.Text = _list.SelectedIndex >= 0 ? sets[_list.SelectedIndex].Description : "";
+        if (_list.Items.Count > 0) _list.SelectedIndex = 0;
+        _list.DoubleClick += (_, _) => { if (_list.SelectedIndex >= 0) { DialogResult = DialogResult.OK; Close(); } };
+        var top = new Label { Text = text, Dock = DockStyle.Top, AutoSize = true, MaximumSize = new Size(530, 0), Padding = new Padding(0, 0, 0, 8) };
+        var middle = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12, 10, 12, 0) };
+        middle.Controls.Add(_list);
+        middle.Controls.Add(_about);
+        middle.Controls.Add(top);
+        Controls.Add(middle);
+        Controls.Add(Ui.OkCancel(this, onOk: () => _list.SelectedIndex >= 0));
+    }
+
+    public static ColorSet? Ask(IWin32Window owner, string title, string text, IReadOnlyList<ColorSet> sets)
+    {
+        using var f = new ColorSetChooser(title, text, sets);
+        return f.ShowDialog(owner) == DialogResult.OK && f._list.SelectedIndex >= 0 ? sets[f._list.SelectedIndex] : null;
     }
 }

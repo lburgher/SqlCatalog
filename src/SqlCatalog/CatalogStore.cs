@@ -24,7 +24,7 @@ using System.Text.RegularExpressions;
 
 namespace SqlCatalog;
 
-public sealed class CatalogStore
+public sealed partial class CatalogStore
 {
     public CatalogStore(CatalogOptions? options = null)
     {
@@ -170,6 +170,13 @@ public sealed class CatalogStore
               + colors.Databases.Keys.Count(k => k.StartsWith(name.Trim() + "/", StringComparison.OrdinalIgnoreCase));
         if (c > 0) result.Add(new Reference(ColorsFile, "SqlCatalog colors.json", c));
 
+        foreach (var set in LoadColorSets(out _))
+        {
+            int sc = set.Instances.Keys.Count(k => k.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase))
+                   + set.Databases.Keys.Count(k => k.StartsWith(name.Trim() + "/", StringComparison.OrdinalIgnoreCase));
+            if (sc > 0) result.Add(new Reference(set.File, $"SqlCatalog color set \"{set.Name}\"", sc));
+        }
+
         string slots = Path.Combine(SqlDanceSlotsFolder, name.Trim() + ".json");
         if (File.Exists(slots)) result.Add(new Reference(slots, $"SqlDance slots\\{name.Trim()}.json (restore slots)", 1));
 
@@ -224,6 +231,15 @@ public sealed class CatalogStore
                 RenameKeys(colors.Databases, k => k.StartsWith(oldName + "/", StringComparison.OrdinalIgnoreCase) ? newName + k[oldName.Length..] : null);
                 CatalogJson.Backup(ColorsFile);
                 SaveColors(colors);
+                changed.Add($"{r.Where} ({r.Count})");
+            }
+            else if (Path.GetDirectoryName(r.File)!.Equals(ColorSetsFolder, StringComparison.OrdinalIgnoreCase))
+            {
+                var set = LoadColorSets(out _).FirstOrDefault(x => x.File.Equals(r.File, StringComparison.OrdinalIgnoreCase));
+                if (set == null) continue;
+                RenameKeys(set.Instances, k => k.Equals(oldName, StringComparison.OrdinalIgnoreCase) ? newName : null);
+                RenameKeys(set.Databases, k => k.StartsWith(oldName + "/", StringComparison.OrdinalIgnoreCase) ? newName + k[oldName.Length..] : null);
+                SaveColorSet(set);
                 changed.Add($"{r.Where} ({r.Count})");
             }
             else if (Path.GetDirectoryName(r.File)!.Equals(SqlDanceSlotsFolder, StringComparison.OrdinalIgnoreCase))
