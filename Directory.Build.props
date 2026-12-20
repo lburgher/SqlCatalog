@@ -5,7 +5,7 @@
     meaningful change; the editor shows it in Help > About and its title bar.
   -->
   <PropertyGroup>
-    <AppVersion>2.0.0</AppVersion>
+    <AppVersion>2.1.0</AppVersion>
     <LangVersion>latest</LangVersion>
     <Authors>LDB</Authors>
     <Deterministic>true</Deterministic>
