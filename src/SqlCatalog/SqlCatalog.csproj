@@ -17,7 +17,13 @@
     <AssemblyName>SqlCatalog.Core</AssemblyName>
     <Product>SqlCatalog</Product>
     <Description>One list of SQL instances and databases, with their passwords, for all of Larry's apps.</Description>
+    <!-- Shown in the About boxes of the apps that use the library (CatalogInfo.cs). -->
+    <Version>$(AppVersion)</Version>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="BuildDate" Value="$([System.DateTime]::UtcNow.ToString(&quot;yyyy-MM-dd HH:mm&quot;)) UTC" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.2" />

@@ -117,7 +117,8 @@ internal sealed class MainForm : Form
         var help = new ToolStripMenuItem("&Help");
         help.DropDownItems.Add("&Where things are...", null, (_, _) => TextReport.Show(this, "SqlCatalog - where things are", WhereThingsAre()));
         help.DropDownItems.Add("&About SqlCatalog", null, (_, _) =>
-            Ui.Info(this, $"SqlCatalog {BuildInfo.Version}\r\nBuilt {BuildInfo.BuildDate}\r\n\r\n" +
+            Ui.Info(this, $"SqlCatalog {BuildInfo.Version} (built {BuildInfo.BuildDate})\r\n" +
+                          $"Library: {CatalogInfo.Line}\r\n\r\n" +
                           "One list of SQL instances, databases and passwords for all of Larry's apps."));
 
         menu.Items.Add(file);
