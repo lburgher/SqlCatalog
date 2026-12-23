@@ -1,0 +1,18 @@
+{
+  "Name": "RolloutTest",
+  "FriendlyName": "RollOut Test",
+  "DisplayOrder": 35,
+  "Machine": "",
+  "ReachableFrom": [],
+  "Server": "vm0-i720-rollout-test.database.windows.net,1433",
+  "ServerOverrides": [],
+  "Database": "IATSE720_RolloutTest",
+  "Auth": "Sql",
+  "Username": "sqladmin",
+  "PasswordSecret": "RolloutTest.Password",
+  "TrustServerCertificate": false,
+  "Encrypt": "Mandatory",
+  "ConnectTimeoutSeconds": 30,
+  "CommandTimeoutSeconds": 3600,
+  "Notes": "Rollout test on Azure SQL Database (logical server vm0-i720-rollout-test): a copy of Live Production"
+}
