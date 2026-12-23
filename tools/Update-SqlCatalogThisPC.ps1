@@ -3,8 +3,8 @@
     Guided SqlCatalog update, PART 1 of 2: on Larry's PC.
 
 .DESCRIPTION
-    Started by "Update SqlCatalog on THIS PC.cmd" (in R:\Apps\SqlCatalog,
-    and a shortcut on the Desktop). One step at a time:
+    Started by "Update SqlCatalog on THIS PC.cmd" (in R:\Apps\SqlCatalog).
+    One step at a time:
 
       1. The SqlCatalog editor must be closed (waits until it is)
       2. Makes the update file ($Package\SqlCatalog-Update.zip) with
@@ -16,12 +16,13 @@
          editor goes straight into the master copy (and Git). Asked once.
          If you'd rather not, the master copy is copied to %APPDATA%\SqlCatalog.
       4. Offers to start SqlCatalog (the first start moves this PC's SQL
-         passwords over from SqlDance), and puts a shortcut on the Desktop.
+         passwords over from SqlDance).
       5. Opens the $Package folder, which holds the 2 files the VM needs,
          and says how to copy them across.
 
 .NOTES
     2026-12-04  LDB/Claude - Original (from SqlDance's Update-ThisPC.ps1)
+    2026-12-23  LDB/Claude - No longer makes Desktop shortcuts (to itself and to SqlCatalog)
 #>
 [CmdletBinding()]
 param()
@@ -36,7 +37,6 @@ $Master      = Join-Path $RepoRoot 'settings'
 $Zip         = Join-Path $PackageDir 'SqlCatalog-Update.zip'
 $Exe         = Join-Path $Deliverable 'SqlCatalog.exe'
 $VmCmdName   = 'Update SqlCatalog on the VM.cmd'
-$PcCmd       = Join-Path $RepoRoot 'Update SqlCatalog on THIS PC.cmd'
 $StateFolder = Join-Path $env:LOCALAPPDATA 'SqlCatalog\install-state'
 
 # --- Helpers ------------------------------------------------------------------
@@ -155,18 +155,6 @@ if (Same-Folder $current $Master) {
 # --- 4. Start SqlCatalog here -------------------------------------------------
 
 Show-Step 4 5 'SqlCatalog on this PC'
-try {
-    $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'SqlCatalog.lnk'
-    if (-not (Test-Path -LiteralPath $lnk)) {
-        $ws = New-Object -ComObject WScript.Shell
-        $s = $ws.CreateShortcut($lnk)
-        $s.TargetPath       = $Exe
-        $s.WorkingDirectory = $Deliverable
-        $s.Description      = 'SqlCatalog: SQL instances and passwords for all apps'
-        $s.Save()
-        Good 'A "SqlCatalog" shortcut is now on your Desktop.'
-    }
-} catch { }
 Say 'The first start of SqlCatalog moves this PC''s SQL passwords over from SqlDance'
 Say '(nothing to type) and shows what it moved.'
 Write-Host ''
@@ -185,12 +173,18 @@ try {
 }
 Start-Process explorer.exe -ArgumentList "`"$PackageDir`""
 
-Say 'A folder window has opened. It holds these 2 files:'
+Say 'IF THE VM HAS YOUR ONEDRIVE, there is nothing to copy:'
+Say '  1. Wait until OneDrive has finished syncing.'
+Say '  2. On the VM, open the OneDrive folder  #INS\LARRY_CustomApps\SqlCatalog'
+Say '  3. Double-click  "Update SqlCatalog on the VM"  there.'
+Say '(If a yellow warning above says the package was not copied, do it the other way.)'
+Write-Host ''
+Say 'THE OTHER WAY: a folder window has opened. It holds these 2 files:'
 Write-Host ''
 Write-Host '        SqlCatalog-Update.zip'       -ForegroundColor White
 Write-Host "        $VmCmdName"                  -ForegroundColor White
 Write-Host ''
-Say 'Now:'
+Say 'Then:'
 Say '  1. Click in that folder window. Press Ctrl+A (select both), then Ctrl+C (copy).'
 Say '  2. Switch to the VM (Remote Desktop) and click on its Desktop.'
 Say '  3. Press Ctrl+V (paste). If Windows asks, choose "Replace".'
@@ -200,21 +194,6 @@ Write-Host ''
 Note 'When SqlDance is updated too: update SqlCatalog on the VM FIRST, then SqlDance.'
 
 # --- Extras -------------------------------------------------------------------
-
-try {
-    $desktop = [Environment]::GetFolderPath('Desktop')
-    $lnk = Join-Path $desktop 'Update SqlCatalog on THIS PC.lnk'
-    if ((Test-Path -LiteralPath $PcCmd) -and -not (Test-Path -LiteralPath $lnk)) {
-        $ws = New-Object -ComObject WScript.Shell
-        $s = $ws.CreateShortcut($lnk)
-        $s.TargetPath       = $PcCmd
-        $s.WorkingDirectory = $RepoRoot
-        $s.Description      = 'SqlCatalog update, part 1 of 2 (this PC)'
-        $s.Save()
-        Write-Host ''
-        Good 'A shortcut "Update SqlCatalog on THIS PC" is now on your Desktop, for next time.'
-    }
-} catch { }
 
 try {
     $st = & git -C $RepoRoot status --porcelain -- settings 2>$null

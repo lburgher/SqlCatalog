@@ -19,6 +19,12 @@
         Update-SqlCatalogThisVM.ps1       the guided VM update ("Update SqlCatalog on
                                           the VM.cmd" takes it out of the zip and runs it)
 
+    Then it copies the zip to OneDrive with the version in its name
+    (SqlCatalog-Update_v<version>.zip), with "Update SqlCatalog on the VM.cmd"
+    beside it, so both reach the VMs by themselves. Making the package again
+    for the same version replaces that version's zip. If OneDrive is not
+    there, that is a warning: the package itself is still made.
+
 .PARAMETER RepoRoot
     The SqlCatalog solution folder. Default: the parent of this script's folder.
 
@@ -28,15 +34,20 @@
 .PARAMETER OutputFolder
     Where the zip is written. Default: <RepoRoot>\$Package (git-ignored).
 
+.PARAMETER ShareFolder
+    Where the versioned copy goes. '' = no copy. Its parent folder must exist.
+
 .NOTES
     2026-12-04  LDB/Claude - Original (from SqlDance's New-VmPackage.ps1)
+    2026-12-23  LDB/Claude - Versioned copy, and the VM .cmd, to OneDrive (ShareFolder)
 #>
 [CmdletBinding()]
 param(
     [string]$RepoRoot,
     [string]$DeliverableFolder,
     [string]$OutputFolder,
-    [string]$PackageName = 'SqlCatalog-Update.zip'
+    [string]$PackageName = 'SqlCatalog-Update.zip',
+    [string]$ShareFolder = 'B:\OneDrive\#INS\LARRY_CustomApps\SqlCatalog'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -136,6 +147,27 @@ Write-Host "SqlCatalog package: $final  ($sizeMb MB)"
 Write-Host "  Version $($manifest.AppVersion), exe written $($manifest.ExeWritten)"
 Write-Host "  $($appFiles.Count) app file(s), $($settingsFiles.Count) settings file(s)"
 if ($commit) { Write-Host "  Commit $commit" }
+
+# --- A copy with the version in its name, in OneDrive for the VMs ---------------
+# The name must start with SqlCatalog-Update: that is what the VM's .cmd looks for
+
+if ($ShareFolder) {
+    try {
+        $version = "$($manifest.AppVersion)".Split('+')[0].Trim()     # "2.1.0+<commit>" -> "2.1.0"
+        if (-not $version) { throw 'SqlCatalog.exe has no version number' }
+        $parent = Split-Path -Parent $ShareFolder
+        if (-not (Test-Path -LiteralPath $parent)) { throw "$parent is not there" }
+        if (-not (Test-Path -LiteralPath $ShareFolder)) { New-Item -ItemType Directory -Path $ShareFolder | Out-Null }
+
+        $shared = Join-Path $ShareFolder "SqlCatalog-Update_v$version.zip"
+        Copy-Item -LiteralPath $final -Destination $shared -Force
+        Copy-Item -LiteralPath (Join-Path $ScriptDir 'Update SqlCatalog on the VM.cmd') -Destination $ShareFolder -Force
+        Write-Host "  Copied to $shared"
+    } catch {
+        Write-Warning "The package was made, but not copied to $ShareFolder : $($_.Exception.Message)"
+    }
+}
+
 if ($settingsUncommitted) {
     Write-Warning "settings\ has uncommitted changes. They are in the package; commit them so Git matches what the VMs get."
 }

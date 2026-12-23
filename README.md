@@ -73,7 +73,8 @@ runs it by hand.
 
 ## Updating the VMs
 
-See **HOW TO UPDATE SQLCATALOG.txt**: *Update SqlCatalog on THIS PC*, copy 2 files to the VM,
+See **HOW TO UPDATE SQLCATALOG.txt**: *Update SqlCatalog on THIS PC*, copy 2 files to the VM
+(or use the copies in OneDrive, `#INS\LARRY_CustomApps\SqlCatalog`, made each time the package is made),
 *Update SqlCatalog on the VM*. The editor goes to `G:\Apps\SqlCatalog`, the settings to
 `%APPDATA%\SqlCatalog`. When SqlDance is updated at the same time, do SqlCatalog first.
 
