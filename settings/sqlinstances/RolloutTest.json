@@ -3,7 +3,11 @@
   "FriendlyName": "RollOut Test",
   "DisplayOrder": 35,
   "Machine": "",
-  "ReachableFrom": [],
+  "ReachableFrom": [
+    "LARRYI9",
+    "vm-i720-dev",
+    "vm-i720-prod"
+  ],
   "Server": "vm0-i720-rollout-test.database.windows.net,1433",
   "ServerOverrides": [],
   "Database": "IATSE720_RolloutTest",

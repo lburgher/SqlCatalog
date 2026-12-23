@@ -2,7 +2,8 @@
   "Instances": {
     "AdsProd": "#FF8040",
     "DevTarget": "#00FF40",
-    "ProdTarget": "#FF0000"
+    "ProdTarget": "#FF0000",
+    "RolloutTest": "#008040"
   },
   "Databases": {
     "AdsProd/DispatchProdDB01": "#FF8040",
@@ -13,6 +14,12 @@
     "ProdTarget/IATSE720_Prod": "#FF0000",
     "ProdTarget/IATSE720_Stage": "#0000FF"
   },
-  "Environments": {},
+  "Environments": {
+    "Dev": "#2E7D32",
+    "Live": "#C62828",
+    "Prod": "#E65100",
+    "Stage": "#F9A825",
+    "Work": "#6A1B9A"
+  },
   "UseSqlSleuthColors": false
 }
